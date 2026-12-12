@@ -217,6 +217,19 @@
       font-size: 13px;
     }
 
+    .legal-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 16px;
+      margin-top: 18px;
+      font-size: 12px;
+    }
+
+    .legal-links a {
+      color: var(--muted);
+    }
+
     /* APP */
     .app {
       width: min(1120px, 100%);
@@ -923,7 +936,23 @@
       </form>
 
       <button class="auth-link" onclick="recoverPassword()">Esqueci minha senha</button>
-      <div class="auth-message" id="authMessage"></div>
+      <div class="auth-message" id="authMessage" role="status" aria-live="polite"></div>
+      <div class="legal-links">
+        <a href="./privacidade.html">Política de privacidade</a>
+        <a href="./excluir-conta.html">Excluir conta e dados</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="auth-screen hidden" id="accountDeletionScreen">
+    <div class="auth-box">
+      <div class="auth-logo">007</div>
+      <h1>Excluir conta</h1>
+      <p id="deleteAccountDescription">Confirme a exclusão definitiva da sua conta e dos dados associados ao Missões 007.</p>
+      <button class="primary-btn" style="background:var(--red);color:#fff" onclick="confirmExternalAccountDeletion()">Excluir conta e dados</button>
+      <button class="auth-link" onclick="cancelExternalAccountDeletion()">Cancelar e voltar</button>
+      <div class="auth-message" id="deleteAccountMessage" role="status" aria-live="polite"></div>
+      <div class="legal-links"><a href="./privacidade.html">Política de privacidade</a></div>
     </div>
   </section>
 
@@ -1165,7 +1194,13 @@
       <div class="card">
         <h3 style="margin-top:0">Conta</h3>
         <p id="accountEmail" style="color:var(--muted);line-height:1.55"></p>
-        <button class="outline-btn" onclick="logout()">Sair da conta</button>
+        <a class="auth-link" href="./privacidade.html">Política de privacidade</a>
+        <br>
+        <a class="auth-link" href="./excluir-conta.html">Como excluir conta e dados</a>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+          <button class="outline-btn" onclick="logout()">Sair da conta</button>
+          <button class="outline-btn" style="color:var(--red)" onclick="deleteAccountFromApp()">Excluir minha conta</button>
+        </div>
       </div>
     </section>
   </main>
@@ -2518,6 +2553,7 @@ ${inviteLink}`;
       state.user = user;
 
       document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("accountDeletionScreen").classList.add("hidden");
       document.getElementById("app").classList.remove("hidden");
       document.getElementById("bottomNav").classList.remove("hidden");
 
@@ -2544,12 +2580,117 @@ ${inviteLink}`;
       showSection("hoje");
     }
 
+    function renderExternalDeletionConfirmation(user) {
+      state.user = user;
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("app").classList.add("hidden");
+      document.getElementById("bottomNav").classList.add("hidden");
+      document.getElementById("accountDeletionScreen").classList.remove("hidden");
+      const email = user.email ? ` para ${user.email}` : "";
+      document.getElementById("deleteAccountDescription").textContent =
+        `Você está conectado${email}. A exclusão é permanente e remove o perfil, missões, registros e lembretes associados.`;
+    }
+
+    function cancelExternalAccountDeletion() {
+      const user = state.user;
+      history.replaceState(null, "", window.location.pathname);
+      document.getElementById("accountDeletionScreen").classList.add("hidden");
+      if (user) {
+        initializeApp(user);
+      } else {
+        document.getElementById("authScreen").classList.remove("hidden");
+      }
+    }
+
+    async function confirmExternalAccountDeletion() {
+      const confirmation = prompt('Para confirmar, digite EXCLUIR.');
+      if (confirmation !== "EXCLUIR") return;
+      await performAccountDeletion(true);
+    }
+
+    async function deleteAccountFromApp() {
+      if (!confirm("Excluir permanentemente sua conta e todos os dados do Missões 007?")) return;
+      const confirmation = prompt('Para confirmar, digite EXCLUIR.');
+      if (confirmation !== "EXCLUIR") return;
+      await performAccountDeletion(false);
+    }
+
+    async function performAccountDeletion(externalFlow) {
+      if (!state.user) {
+        alert("Entre na sua conta para solicitar a exclusão.");
+        return;
+      }
+
+      const deleteButton = document.querySelector(
+        externalFlow ? "#accountDeletionScreen .primary-btn" : "#perfil button[onclick='deleteAccountFromApp()']"
+      );
+      if (deleteButton) {
+        deleteButton.disabled = true;
+        deleteButton.setAttribute("aria-busy", "true");
+      }
+
+      try {
+        const { error } = await supa.functions.invoke("delete-account", { body: {} });
+        if (error) throw error;
+
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const subscription = await registration.pushManager.getSubscription();
+          if (subscription) await subscription.unsubscribe();
+        } catch (pushError) {
+          console.warn("Não foi possível remover a assinatura push local:", pushError);
+        }
+
+        try {
+          await supa.auth.signOut({ scope: "local" });
+        } catch (signOutError) {
+          console.warn("A conta foi excluída; não foi possível limpar a sessão local:", signOutError);
+        }
+
+        state = { user: null, profile: null, missions: [], completions: [], logs: [], selectedCategory: "Disciplina" };
+        document.getElementById("app").classList.add("hidden");
+        document.getElementById("bottomNav").classList.add("hidden");
+
+        if (externalFlow) {
+          document.getElementById("deleteAccountDescription").textContent =
+            "Sua conta e os dados associados foram excluídos.";
+          document.querySelector("#accountDeletionScreen .primary-btn").classList.add("hidden");
+          document.querySelector("#accountDeletionScreen .auth-link").classList.add("hidden");
+          history.replaceState(null, "", window.location.pathname);
+        } else {
+          document.getElementById("accountDeletionScreen").classList.add("hidden");
+          document.getElementById("authScreen").classList.remove("hidden");
+          setAuthMode("login");
+          showMessage("Sua conta e os dados associados foram excluídos.");
+        }
+      } catch (error) {
+        console.error("Falha ao excluir a conta:", error);
+        const message = error?.message || "Tente novamente.";
+        if (externalFlow) {
+          const box = document.getElementById("deleteAccountMessage");
+          box.textContent = `Não foi possível excluir a conta. ${message}`;
+          box.style.display = "block";
+        } else {
+          alert(`Não foi possível excluir a conta. ${message}`);
+        }
+      } finally {
+        if (deleteButton?.isConnected) {
+          deleteButton.disabled = false;
+          deleteButton.removeAttribute("aria-busy");
+        }
+      }
+    }
+
     async function init() {
       await registerPwa();
 
       const { data: { session } } = await supa.auth.getSession();
+      const isExternalDeletion = new URLSearchParams(window.location.search)
+        .get("delete-account") === "confirm";
 
-      if (session?.user) {
+      if (session?.user && isExternalDeletion) {
+        renderExternalDeletionConfirmation(session.user);
+      } else if (session?.user) {
         await initializeApp(session.user);
       }
 
