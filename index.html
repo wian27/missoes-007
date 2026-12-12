@@ -425,6 +425,34 @@
       margin-bottom: 13px;
     }
 
+    .mission-loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      min-height: 104px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .mission-loading-spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid var(--line);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: mission-spin 0.8s linear infinite;
+      flex: 0 0 auto;
+    }
+
+    @keyframes mission-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mission-loading-spinner { animation: none; }
+    }
+
     .mission {
       display: flex;
       align-items: center;
@@ -958,7 +986,7 @@
         <small id="todayDate"></small>
       </div>
 
-      <div class="card" id="missionList"></div>
+      <div class="card" id="missionList" aria-live="polite"></div>
       <button class="primary-btn" onclick="showSection('lancamentos')">＋ Adicionar missão à operação</button>
 
       <div class="card challenge">
@@ -2493,7 +2521,26 @@ ${inviteLink}`;
       document.getElementById("app").classList.remove("hidden");
       document.getElementById("bottomNav").classList.remove("hidden");
 
-      await loadUserData();
+      const missionList = document.getElementById("missionList");
+      missionList.setAttribute("aria-busy", "true");
+      missionList.innerHTML = `
+        <div class="mission-loading" role="status">
+          <span class="mission-loading-spinner" aria-hidden="true"></span>
+          <span>Carregando missões do dia...</span>
+        </div>
+      `;
+
+      try {
+        await loadUserData();
+      } catch (error) {
+        console.error("Não foi possível carregar as missões:", error);
+        missionList.innerHTML = `
+          <div class="empty" role="alert">Não foi possível carregar as missões. Tente novamente.</div>
+        `;
+      } finally {
+        missionList.removeAttribute("aria-busy");
+      }
+
       showSection("hoje");
     }
 
