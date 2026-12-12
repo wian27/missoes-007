@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "server": "npm:@supabase/server@1.0.0"
+  }
+}
