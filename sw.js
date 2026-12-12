@@ -1,4 +1,4 @@
-const CACHE_NAME = "missoes-007-v6";
+const CACHE_NAME = "missoes-007-v7";
 
 const APP_SHELL = [
   "./",
