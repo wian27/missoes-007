@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07130f">
+  <title>Excluir conta — Missões 007</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07130f;--card:#112c21;--line:#28513a;--text:#f2f8f3;--muted:#9db4a4;--green:#55db88;--red:#ff6e6e}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:20px;display:grid;place-items:center;background:linear-gradient(135deg,var(--bg),#0d2019);color:var(--text);font:16px Arial,sans-serif}
+    main{width:min(100%,520px);padding:26px;background:var(--card);border:1px solid var(--line);border-radius:20px}
+    h1{margin-top:0}p,li{line-height:1.55;color:var(--muted)}label{display:block;margin:20px 0 7px;color:var(--text)}
+    input,button{width:100%;padding:13px;border-radius:10px;font:inherit}input{border:1px solid var(--line);background:#183825;color:var(--text)}
+    button{margin-top:12px;border:0;background:var(--green);color:#07130f;font-weight:bold;cursor:pointer}button:disabled{opacity:.65;cursor:wait}
+    #message{min-height:1.5em;margin-top:14px;color:var(--green)}a{color:var(--green)}.links{display:flex;gap:16px;flex-wrap:wrap;margin-top:24px;font-size:14px}
+    [hidden]{display:none!important}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <main>
+    <h1>Excluir conta do Missões 007</h1>
+    <p>Você pode solicitar a exclusão da conta e dos dados associados sem reinstalar o aplicativo. O pedido exige confirmação pelo e-mail cadastrado e uma segunda confirmação na página do app.</p>
+    <ol>
+      <li>Informe o e-mail usado no Missões 007.</li>
+      <li>Abra o link de acesso enviado para esse e-mail.</li>
+      <li>Na tela de confirmação, digite <strong>EXCLUIR</strong> para apagar a conta e os dados associados.</li>
+    </ol>
+    <form id="requestForm">
+      <label for="email">E-mail da conta</label>
+      <input id="email" name="email" type="email" autocomplete="email" required>
+      <button id="submitButton" type="submit">Enviar link seguro de confirmação</button>
+    </form>
+    <div id="signedIn" hidden>
+      <p id="signedInText"></p>
+      <a id="continueLink" href="./?delete-account=confirm"><button type="button">Continuar para confirmar exclusão</button></a>
+    </div>
+    <p id="message" role="status" aria-live="polite"></p>
+    <div class="links">
+      <a href="./privacidade.html">Política de privacidade</a>
+      <a href="./">Voltar ao Missões 007</a>
+    </div>
+  </main>
+  <script>
+    const SUPABASE_URL = "https://lomgftslygmkjxzmoqru.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Yc_tYafVPXK6t1wqBe2q5Q_IBSJ8OFK";
+    const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const form = document.getElementById("requestForm");
+    const message = document.getElementById("message");
+
+    (async () => {
+      const { data: { session } } = await supa.auth.getSession();
+      if (session?.user) {
+        form.hidden = true;
+        document.getElementById("signedIn").hidden = false;
+        document.getElementById("signedInText").textContent =
+          "Você já está autenticado" + (session.user.email ? " como " + session.user.email : "") + ".";
+      }
+    })();
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = document.getElementById("submitButton");
+      button.disabled = true;
+      message.textContent = "Enviando link seguro...";
+      try {
+        const email = document.getElementById("email").value.trim();
+        const { error } = await supa.auth.signInWithOtp({
+          email,
+          options: {
+            shouldCreateUser: false,
+            emailRedirectTo: "https://wian27.github.io/missoes-007/?delete-account=confirm"
+          }
+        });
+        if (error) throw error;
+        message.textContent =
+          "Se esse e-mail estiver cadastrado e puder receber mensagens, enviaremos um link de confirmação. Confira também o spam.";
+      } catch (error) {
+        console.error("Falha ao enviar link de exclusão:", error);
+        message.textContent = "Não foi possível enviar o link agora. Tente novamente mais tarde.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
