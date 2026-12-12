@@ -1,10 +1,12 @@
-const CACHE_NAME = "missoes-007-v5";
+const CACHE_NAME = "missoes-007-v6";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icon.svg"
+  "./icon.svg",
+  "./privacidade.html",
+  "./excluir-conta.html"
 ];
 
 self.addEventListener("install", (event) => {
