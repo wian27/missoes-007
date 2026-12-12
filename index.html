@@ -1450,15 +1450,22 @@
     }
 
     async function loadProfile() {
+      if (!state.user?.id) return;
+
+      // Cria o perfil padrão se a conta não tiver uma linha em profiles.
       const { data, error } = await supa
         .from("profiles")
+        .upsert(
+          { id: state.user.id },
+          { onConflict: "id" }
+        )
         .select("*")
-        .eq("id", state.user.id)
         .single();
 
-      if (error) {
-        console.error(error);
-        alert("Não foi possível carregar o perfil. Confira se o SQL do banco foi executado.");
+      if (error || !data) {
+        console.error("Não foi possível carregar ou criar o perfil:", error);
+        state.profile = null;
+        alert("Não foi possível carregar o perfil. Confira sua conexão e tente novamente.");
         return;
       }
 
@@ -2475,6 +2482,11 @@ ${inviteLink}`;
 
         if (subscriptionError) throw subscriptionError;
 
+        if (!state.profile) await loadProfile();
+        if (!state.profile) {
+          throw new Error("Não foi possível carregar o perfil da conta.");
+        }
+
         const { error: profileError } = await supa
           .from("profiles")
           .update({
@@ -2485,8 +2497,11 @@ ${inviteLink}`;
 
         if (profileError) throw profileError;
 
-        state.profile.reminder_enabled = true;
-        state.profile.timezone = timezone;
+        state.profile = {
+          ...state.profile,
+          reminder_enabled: true,
+          timezone
+        };
 
         document.getElementById("notifyToggle").checked = true;
 
@@ -2514,6 +2529,11 @@ ${inviteLink}`;
           await subscription.unsubscribe();
         }
 
+        if (!state.profile) await loadProfile();
+        if (!state.profile) {
+          throw new Error("Não foi possível carregar o perfil da conta.");
+        }
+
         const { error } = await supa
           .from("profiles")
           .update({ reminder_enabled: false })
@@ -2521,7 +2541,7 @@ ${inviteLink}`;
 
         if (error) throw error;
 
-        state.profile.reminder_enabled = false;
+        state.profile = { ...state.profile, reminder_enabled: false };
         document.getElementById("notifyToggle").checked = false;
       } catch (error) {
         console.error(error);
